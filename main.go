@@ -100,14 +100,74 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	// Start monitoring the targets and print results
+	type counts struct {
+		up    int
+		total int
+	}
+
+	// stats := make(map[string]counts)
+
+	// for r := range monitor(ctx, http.DefaultClient, flag.Args(), *interval, *timeout) {
+	//     c := stats[r.target]
+	//     c.total++
+
+	//     state := "DOWN"
+	//     detail := fmt.Sprintf("HTTP %d", r.status)
+	//     if r.err != nil {
+	//         detail = r.err.Error()
+	//     } else if r.status >= 200 && r.status < 300 {
+	//         state = "UP"
+	//         c.up++
+	//     }
+
+	//     stats[r.target] = c
+	//     pct := 100 * float64(c.up) / float64(c.total)
+	//     fmt.Printf("%s  %-4s  %s  %s  %s  %d/%d (%.1f%%)\n",
+	//         time.Now().Format(time.RFC3339), state, r.target,
+	//         r.latency.Round(time.Millisecond), detail, c.up, c.total, pct)
+	// }
+
+	stats := make(map[string]counts)
+
 	for r := range monitor(ctx, http.DefaultClient, flag.Args(), *interval, *timeout) {
+		// state := "DOWN"
+		// detail := fmt.Sprintf("HTTP %d", r.status)
+		// if r.err != nil {
+		// 	detail = r.err.Error()
+		// } else if r.status >= 200 && r.status < 300 {
+		// 	state = "UP"
+		// }
+		// fmt.Printf("%s  %-4s  %s  %s  %s\n", time.Now().Format(time.RFC3339), state, r.target, r.latency.Round(time.Millisecond), detail)
+
+		c := stats[r.target]
+		c.total++
+
 		state := "DOWN"
 		detail := fmt.Sprintf("HTTP %d", r.status)
 		if r.err != nil {
 			detail = r.err.Error()
 		} else if r.status >= 200 && r.status < 300 {
 			state = "UP"
+			c.up++
 		}
-		fmt.Printf("%s  %-4s  %s  %s  %s\n", time.Now().Format(time.RFC3339), state, r.target, r.latency.Round(time.Millisecond), detail)
+
+		stats[r.target] = c
+		pct := 100 * float64(c.up) / float64(c.total)
+		fmt.Printf("%s %-4s %s %s %s %d/%d (%.1f%%)\n",
+			time.Now().Format(time.RFC3339), state, r.target,
+			r.latency.Round(time.Millisecond), detail, c.up, c.total, pct)
+
+		//c.total++
+		// if state == "UP" {
+		// 	c.up++
+		// }
+		// stats[r.target] = c
+		// fmt.Printf("Stats for %s: %d/%d up\n", r.target, c.up, c.total)
+
+	}
+	fmt.Println("\nFinal Uptime Statistics:\n")
+	for target, c := range stats {
+		pct := 100 * float64(c.up) / float64(c.total)
+		fmt.Printf("%s: %d/%d (%.1f%%)\n", target, c.up, c.total, pct)
 	}
 }
