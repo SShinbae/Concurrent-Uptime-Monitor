@@ -94,6 +94,7 @@ func monitor(ctx context.Context, client *http.Client, targets []string, interva
 
 func main() {
 	interval := flag.Duration("interval", 10*time.Second, "pause between checks of the same URL")
+	once := flag.Bool("once", false, "check each URL only once and exit")
 	timeout := flag.Duration("timeout", 3*time.Second, "maximum time for each HTTP check")
 	flag.Usage = func() {
 		fmt.Fprintln(flag.CommandLine.Output(), "Usage: uptime-monitor [flags] URL [URL ...]")
@@ -117,7 +118,10 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	monitorOnce(ctx, http.DefaultClient, flag.Args(), *timeout)
+	if *once {
+		monitorOnce(ctx, http.DefaultClient, flag.Args(), *timeout)
+		return
+	}
 
 	// Start monitoring the targets and print results
 	type counts struct {
