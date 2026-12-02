@@ -38,11 +38,28 @@ func check(ctx context.Context, client *http.Client, target string, timeout time
 	return result{target: target, latency: elapsed, status: resp.StatusCode}
 }
 
+// monitorOnce checks the given targets once and prints the results ONLY ONCE.
+func monitorOnce(ctx context.Context, client *http.Client, targets []string, timeout time.Duration) {
+	results := make(chan result)
+
+	for _, target := range targets {
+		go func(url string) {
+			results <- check(ctx, client, url, timeout)
+
+		}(target)
+	}
+	for range targets {
+		r := <-results
+		fmt.Println(r.target, r.status, r.err)
+	}
+}
+
 func monitor(ctx context.Context, client *http.Client, targets []string, interval, timeout time.Duration) <-chan result {
 	results := make(chan result)
 	var workers sync.WaitGroup
 	for _, target := range targets {
 		workers.Add(1)
+
 		//start a goroutine
 		go func(target string) {
 			defer workers.Done()
@@ -99,6 +116,9 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+
+	monitorOnce(ctx, http.DefaultClient, flag.Args(), *timeout)
+
 	// Start monitoring the targets and print results
 	type counts struct {
 		up    int
@@ -170,4 +190,5 @@ func main() {
 		pct := 100 * float64(c.up) / float64(c.total)
 		fmt.Printf("%s: %d/%d (%.1f%%)\n", target, c.up, c.total, pct)
 	}
+
 }
