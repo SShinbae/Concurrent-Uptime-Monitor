@@ -177,7 +177,7 @@ func main() {
 
 		stats[r.target] = c
 		pct := 100 * float64(c.up) / float64(c.total)
-		fmt.Printf("%s %-4s %s %s %s %d/%d (%.1f%%)\n",
+		fmt.Printf("%s %-4s %s %s %s %d/%d (%.1f%%)",
 			time.Now().Format(time.RFC3339), state, r.target,
 			r.latency.Round(time.Millisecond), detail, c.up, c.total, pct)
 
@@ -189,7 +189,7 @@ func main() {
 		// fmt.Printf("Stats for %s: %d/%d up\n", r.target, c.up, c.total)
 
 	}
-	fmt.Println("\nFinal Uptime Statistics:\n")
+	fmt.Println("Final Uptime Statistics:")
 	for target, c := range stats {
 		pct := 100 * float64(c.up) / float64(c.total)
 		fmt.Printf("%s: %d/%d (%.1f%%)\n", target, c.up, c.total, pct)

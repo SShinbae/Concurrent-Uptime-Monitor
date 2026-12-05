@@ -64,3 +64,38 @@ func TestTimeoutThenRecovery(t *testing.T) {
 		t.Fatalf("expected the next check to succeed, got %+v", r)
 	}
 }
+
+func TestFastResultsArrivesWhileSlowCheckIsPending(t *testing.T) {
+	// the slow request has started
+	slowStarted := make(chan struct{})
+
+	client := &http.Client{Transport: transportFunc(func(req *http.Request) (*http.Response, error) {
+		if req.URL.Host == "slow.test" {
+			close(slowStarted)
+			<-req.Context().Done()
+			return nil, req.Context().Err()
+		}
+
+		select {
+		case <-slowStarted:
+			return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+		case <-req.Context().Done():
+			return nil, req.Context().Err()
+		}
+	})}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	targets := []string{"http://slow.test", "http://fast.test"}
+	results := monitor(ctx, client, targets, time.Hour, time.Hour)
+
+	select {
+	case r := <-results:
+		if r.target != "http://fast.test" || r.status != http.StatusOK || r.err != nil {
+			t.Fatalf("expected the fast result to arrive first, got %+v", r)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the fast result should arrive while the slow request is still pending")
+	}
+
+}
